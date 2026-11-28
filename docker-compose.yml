@@ -1,0 +1,54 @@
+# Levanta las tres bases de datos del proyecto con un solo comando:
+#   docker compose up -d
+# Cassandra tarda entre 30 y 60 segundos en aceptar conexiones.
+
+services:
+  cassandra:
+    image: cassandra:4.1
+    container_name: fintech-cassandra
+    ports:
+      - "9042:9042"
+    environment:
+      # Limitamos la memoria para que corra bien en una laptop
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  mongo:
+    image: mongo:7.0
+    container_name: fintech-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  dgraph-zero:
+    image: dgraph/dgraph:v24.1.4
+    container_name: fintech-dgraph-zero
+    command: dgraph zero --my=dgraph-zero:5080
+    volumes:
+      - dgraph_data:/dgraph
+
+  dgraph-alpha:
+    image: dgraph/dgraph:v24.1.4
+    container_name: fintech-dgraph-alpha
+    # 8080 = API HTTP (y consola Ratel), 9080 = gRPC (lo usa pydgraph)
+    ports:
+      - "8080:8080"
+      - "9080:9080"
+    command: dgraph alpha --my=dgraph-alpha:7080 --zero=dgraph-zero:5080 --security whitelist=0.0.0.0/0
+    volumes:
+      - dgraph_data:/dgraph
+    depends_on:
+      - dgraph-zero
+
+volumes:
+  cassandra_data:
+  mongo_data:
+  dgraph_data:
