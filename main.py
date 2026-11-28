@@ -1,8 +1,3 @@
-"""Menú principal de FinTech Guard.
-
-Cada opción pide los datos necesarios (Enter usa el valor de ejemplo, que corresponde
-a un escenario sembrado en los datos de prueba) y muestra el resultado en una tabla.
-"""
 from Cassandra import queries as cq
 from connect import connect_cassandra
 from generator.events import SCENARIOS
@@ -10,20 +5,20 @@ from generator.events import SCENARIOS
 _sessions = {}
 
 
+# se conecta solo la primera vez
 def cassandra():
-    """Conecta a Cassandra solo la primera vez que se usa."""
     if "cassandra" not in _sessions:
         _sessions["cassandra"] = connect_cassandra(retries=3, wait_seconds=2)
     return _sessions["cassandra"]
 
 
+# si das Enter usa el valor de ejemplo
 def ask(label, default):
     value = input(f"{label} [{default}]: ").strip()
     return value or default
 
 
 def print_table(rows):
-    """Imprime una lista de diccionarios como tabla de texto."""
     if not rows:
         print("\nSin resultados.")
         return
@@ -71,7 +66,7 @@ def mostrar_menu():
     print("\n0. Salir")
 
 
-# ---------- Cassandra (opciones 9 a 16) ----------
+# opciones 9 a 16
 def opcion_cassandra(choice):
     s = cassandra()
     if s is None:

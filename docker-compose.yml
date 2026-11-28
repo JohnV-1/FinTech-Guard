@@ -1,7 +1,4 @@
-# Levanta las tres bases de datos del proyecto con un solo comando:
-#   docker compose up -d
-# Cassandra tarda entre 30 y 60 segundos en aceptar conexiones.
-
+# docker compose up -d
 services:
   cassandra:
     image: cassandra:4.1
@@ -9,7 +6,6 @@ services:
     ports:
       - "9042:9042"
     environment:
-      # Limitamos la memoria para que corra bien en una laptop
       MAX_HEAP_SIZE: 512M
       HEAP_NEWSIZE: 128M
     volumes:
@@ -38,7 +34,6 @@ services:
   dgraph-alpha:
     image: dgraph/dgraph:v24.1.4
     container_name: fintech-dgraph-alpha
-    # 8080 = API HTTP (y consola Ratel), 9080 = gRPC (lo usa pydgraph)
     ports:
       - "8080:8080"
       - "9080:9080"

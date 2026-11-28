@@ -1,8 +1,5 @@
-"""Entidades del "mundo" de prueba: clientes, cuentas, tarjetas, comercios y dispositivos.
-
-Se generan una sola vez y las tres bases usan los mismos IDs.
-Así CARD-00042 es la misma tarjeta en Cassandra, MongoDB y Dgraph.
-"""
+# clientes, cuentas, tarjetas, comercios y dispositivos
+# los mismos ids se usan en las 3 bases
 import random
 
 NOMBRES = ["Ana", "Luis", "María", "Carlos", "Sofía", "Jorge", "Valeria", "Miguel", "Fernanda",
@@ -26,7 +23,7 @@ def _id(prefix, n, width=5):
 def build_world(rng: random.Random):
     customers, accounts, cards, merchants, devices = [], [], [], [], []
 
-    # --- Clientes (45 personas físicas y 5 empresas) ---
+    # 50 clientes, los ultimos 5 son empresas
     for i in range(1, 51):
         kind = "moral" if i > 45 else "fisica"
         if kind == "fisica":
@@ -43,7 +40,7 @@ def build_world(rng: random.Random):
             "city": rng.choice(CIUDADES),
         })
 
-    # --- Cuentas: cada cliente tiene al menos una, algunos dos (80 en total) ---
+    # 80 cuentas, todos tienen al menos una
     owners = [c["customer_id"] for c in customers] + rng.sample([c["customer_id"] for c in customers], 30)
     for i, owner in enumerate(owners, 1):
         accounts.append({
@@ -53,7 +50,7 @@ def build_world(rng: random.Random):
             "bank": "FinTech Bank",
         })
 
-    # --- Tarjetas: ligadas a una cuenta (100 en total) ---
+    # 100 tarjetas, cada una ligada a una cuenta
     for i in range(1, 101):
         acc = accounts[(i - 1) % len(accounts)]
         status = rng.choices(["activa", "bloqueada", "robada", "fraude", "vencida"],
@@ -66,17 +63,16 @@ def build_world(rng: random.Random):
             "card_status": status,
         })
 
-    # --- Comercios (30) ---
+    # 30 comercios
     for i in range(1, 31):
-        cat = rng.choice(CATEGORIAS)
         merchants.append({
             "merchant_id": _id("MER", i),
             "merchant_name": f"{rng.choice(NOMBRES_COMERCIO)} {rng.choice(APELLIDOS)} {i}",
             "city": rng.choice(CIUDADES),
-            "business_category": cat,
+            "business_category": rng.choice(CATEGORIAS),
         })
 
-    # --- Dispositivos (60) ---
+    # 60 dispositivos
     for i in range(1, 61):
         devices.append({"device_id": _id("DEV", i),
                         "device_type": rng.choice(["android", "iphone", "web"])})

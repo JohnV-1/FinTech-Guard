@@ -1,7 +1,4 @@
-"""Catálogos de valores fijos. Todos en español, minúsculas y sin acentos.
-
-Los usan el generador de datos y las consultas, así no hay mezclas como "alto"/"alta".
-"""
+# valores fijos que se usan en todo el proyecto
 
 RISK_LEVELS = ["bajo", "medio", "alto"]
 CARD_STATUS = ["activa", "bloqueada", "robada", "fraude", "vencida"]
@@ -17,7 +14,7 @@ CONTACT_TYPES = ["telefono", "email"]
 DOC_TYPES = ["rfc", "curp", "ine"]
 CUSTOMER_KINDS = ["fisica", "moral"]
 
-# Reglas del "motor de reglas" simulado que genera las alertas
+# reglas que generan las alertas
 FRAUD_RULES = {
     "RULE-01": {"alert_type": "monto_inusual", "name": "Monto inusual",
                 "description": "Compra o transferencia mayor a 15,000 pesos"},
@@ -35,11 +32,7 @@ FRAUD_RULES = {
 
 
 def risk_level_from_score(score):
-    """Convierte un risk_score (0 a 100) en su etiqueta.
-
-    0-39 bajo, 40-69 medio, 70-100 alto. Así Cassandra (que guarda el número)
-    y MongoDB (que guarda la etiqueta) siempre coinciden.
-    """
+    # 0-39 bajo, 40-69 medio, 70-100 alto
     if score >= 70:
         return "alto"
     if score >= 40:

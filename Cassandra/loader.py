@@ -1,4 +1,3 @@
-"""Crea las tablas de Cassandra y carga los datos de prueba desde data/*.json."""
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -11,22 +10,19 @@ SCHEMA_FILE = Path(__file__).parent / "schema.cql"
 
 
 def parse_ts(utc_str):
-    """'2026-10-15T20:31:00Z' -> datetime en UTC (así lo guarda Cassandra)."""
     return datetime.strptime(utc_str, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+# el dia y el mes se calculan en hora de mexico
 def mx_date(ts):
-    """Día en hora de México. Se usa como bucket de día (alert_date, transaction_date)."""
     return ts.astimezone(MX_TZ).date()
 
 
 def mx_month(ts):
-    """Mes en hora de México con formato 'YYYY-MM'. Bucket de mes para las tablas SPEI."""
     return ts.astimezone(MX_TZ).strftime("%Y-%m")
 
 
 def create_schema(session):
-    """Ejecuta schema.cql sentencia por sentencia."""
     text = SCHEMA_FILE.read_text(encoding="utf-8")
     lines = [l for l in text.splitlines() if not l.strip().startswith("--")]
     for statement in "\n".join(lines).split(";"):
@@ -35,8 +31,8 @@ def create_schema(session):
     print("  Esquema de Cassandra creado (keyspace y 7 tablas).")
 
 
+# insert con consulta preparada, varios a la vez
 def insert_many(session, cql, rows, table):
-    """Inserta muchas filas con una consulta preparada, en paralelo."""
     prepared = session.prepare(cql)
     execute_concurrent_with_args(session, prepared, rows, concurrency=50, raise_on_first_error=True)
     print(f"  {table}: {len(rows)} filas")
@@ -47,8 +43,7 @@ def load(session, data):
     purchases, spei = data["purchases"], data["spei"]
     internal = {a["account_id"] for a in data["accounts"]}
 
-    # Una misma compra se guarda en dos tablas (desnormalización):
-    # por tarjeta (Req. 1 y 2) y por comercio y día (Req. 8).
+    # las compras van en dos tablas: por tarjeta y por comercio/dia
     insert_many(session, """
         INSERT INTO transactions_by_card (card_id, transaction_timestamp, transaction_id, account_id,
             merchant_id, merchant_name, amount, channel, status, risk_score)
@@ -65,7 +60,7 @@ def load(session, data):
           p["transaction_id"], p["card_id"], Decimal(str(p["amount"])), p["status"], p["risk_score"])
          for p in purchases], "transactions_by_merchant_day")
 
-    # Una transferencia entre dos cuentas del banco aparece como enviada y como recibida.
+    # solo se guardan las spei de cuentas de nuestro banco
     insert_many(session, """
         INSERT INTO spei_sent_by_account_month (account_id, transfer_month, transfer_timestamp, transfer_id,
             destination_account, destination_bank, amount, concept, risk_score)

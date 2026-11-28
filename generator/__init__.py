@@ -1,4 +1,3 @@
-"""Generador de datos de prueba. Escribe los archivos JSON en la carpeta data/."""
 import json
 import random
 
@@ -7,8 +6,8 @@ from generator.events import build_events
 from generator.world import build_world
 
 
+# genera todos los datos y los guarda en data/
 def generate_all():
-    """Genera entidades y eventos con una semilla fija y los guarda en data/*.json."""
     rng = random.Random(config.SEED)
     world = build_world(rng)
     events = build_events(world, rng)
@@ -21,8 +20,8 @@ def generate_all():
     return {**world, **events}
 
 
+# lee los json que ya estan generados
 def load_data():
-    """Lee los JSON ya generados."""
     data = {}
     for path in sorted(config.DATA_DIR.glob("*.json")):
         data[path.stem] = json.loads(path.read_text(encoding="utf-8"))

@@ -1,8 +1,5 @@
-"""Eventos de octubre de 2026: compras, transferencias SPEI, retiros, inicios de sesión y alertas.
-
-Además de eventos aleatorios, se siembran escenarios de fraude conocidos para que cada
-consulta tenga un caso que encontrar en la demostración (ver SCENARIOS al final).
-"""
+# eventos de octubre 2026: compras, spei, retiros, logins y alertas
+# ademas de los aleatorios hay casos fijos para probar las consultas (SCENARIOS)
 import random
 from datetime import datetime, timedelta, timezone
 
@@ -14,18 +11,17 @@ OCT_START = datetime(2026, 10, 1, tzinfo=MX_TZ)
 ISO_UTC = "%Y-%m-%dT%H:%M:%SZ"
 
 
+# fecha de octubre en hora de mexico
 def mx(day, hour, minute=0, second=0):
-    """Fecha y hora de octubre de 2026 en hora de México."""
     return datetime(2026, 10, day, hour, minute, second, tzinfo=MX_TZ)
 
 
+# se guarda en UTC, ej. 2026-10-15T20:31:00Z
 def to_utc_str(dt):
-    """Guardamos los instantes en UTC con formato ISO, por ejemplo 2026-10-15T20:31:00Z."""
     return dt.astimezone(timezone.utc).strftime(ISO_UTC)
 
 
 def random_moment(rng):
-    """Un instante aleatorio de octubre (hora de México)."""
     return OCT_START + timedelta(seconds=rng.randint(0, 31 * 24 * 3600 - 1))
 
 
@@ -39,7 +35,7 @@ class EventBuilder:
         self.rng = rng
         self.purchases, self.spei, self.atm, self.logins, self.alerts = [], [], [], [], []
         self.counters = {"TRX": 0, "SPEI": 0, "ATM": 0, "LOG": 0, "ALR": 0}
-        # cada cliente usa normalmente un dispositivo, una IP y una ciudad
+        # dispositivo, ip y ciudad que usa normalmente cada cliente
         self.home = {}
         for i, c in enumerate(world["customers"]):
             self.home[c["customer_id"]] = {
@@ -55,7 +51,6 @@ class EventBuilder:
         self.counters[prefix] += 1
         return f"{prefix}-{self.counters[prefix]:0{width}d}"
 
-    # ---------- eventos individuales ----------
     def purchase(self, card, merchant, when, amount, channel, status="aprobada", score=None):
         if score is None:
             score = base_score(self.rng)
@@ -107,7 +102,6 @@ class EventBuilder:
         self.alerts.append(ev)
         return ev
 
-    # ---------- eventos aleatorios ----------
     def random_events(self, n_purchases=2000, n_spei=500, n_atm=200, n_logins=800):
         rng, w = self.rng, self.w
         active_cards = [c for c in w["cards"] if c["card_status"] in ("activa", "bloqueada")]
@@ -118,7 +112,7 @@ class EventBuilder:
             channel = rng.choice(["presencial", "en_linea"])
             status = "rechazada" if rng.random() < 0.05 else "aprobada"
             ev = self.purchase(card, merchant, random_moment(rng), amount, channel, status)
-            # el motor de reglas simulado levanta una alerta si el evento es sospechoso
+            # si es sospechosa se genera una alerta
             if ev["risk_score"] >= 60:
                 rule = "RULE-01" if ev["amount"] > 15000 else "RULE-02"
                 self.alert(rule, "tarjeta", card["card_id"], card["customer_id"],
@@ -137,7 +131,7 @@ class EventBuilder:
             concept = rng.choice(["renta", "pago de servicios", "colegiatura", "préstamo", "pago",
                                   "varios", "nómina", "regalo"])
             self.transfer(src["account_id"], "FinTech Bank", dst, dst_bank, random_moment(rng), amount, concept)
-        # transferencias que llegan desde otros bancos
+        # spei que llegan de otros bancos
         for _ in range(n_spei // 5):
             dst = rng.choice(accounts)["account_id"]
             self.transfer(f"EXT-{rng.randint(100000, 999999)}", rng.choice(BANCOS), dst, "FinTech Bank",
@@ -158,20 +152,18 @@ class EventBuilder:
             result = "fallido" if rng.random() < 0.08 else "exitoso"
             self.login(c["customer_id"], h["device_id"], h["ip"], h["city"], result, random_moment(rng))
 
+    # la alerta se genera unos minutos despues del evento
     def _after(self, utc_str, minutes=3):
-        """Instante unos minutos después de un evento (las alertas se generan después)."""
         dt = datetime.strptime(utc_str, ISO_UTC).replace(tzinfo=timezone.utc)
         return dt + timedelta(minutes=minutes)
 
-    # ---------- escenarios sembrados ----------
+    # casos fijos para probar las consultas de cassandra
     def seeded_scenarios(self):
-        """Casos conocidos para comprobar las consultas de Cassandra en la demo."""
         w, rng = self.w, self.rng
         card1 = next(c for c in w["cards"] if c["card_id"] == "CARD-00001")
         card1["card_status"] = "activa"
 
-        # E1. Compras rápidas: CARD-00001 hace 6 compras en línea en 12 minutos
-        #     el 15 de octubre entre 14:20 y 14:32 (Cassandra Req. 1 y 2).
+        # CARD-00001: 6 compras en linea en 12 min el 15 oct (req 1 y 2)
         first = None
         for k in range(6):
             ev = self.purchase(card1, w["merchants"][k + 3], mx(15, 14, 20 + 2 * k, 15),
@@ -181,8 +173,7 @@ class EventBuilder:
                    "6 compras en línea en 12 minutos en comercios distintos",
                    card1["account_id"], card1["card_id"], first["transaction_id"])
 
-        # E2. Cuenta concentradora: ACC-00002 recibe 8 SPEI de orígenes distintos
-        #     entre el 3 y el 6 de octubre (Cassandra Req. 4).
+        # ACC-00002: recibe 8 spei de cuentas distintas del 3 al 6 oct (req 4)
         for k in range(8):
             origin = w["accounts"][10 + k]["account_id"] if k < 4 else f"EXT-{700000 + k}"
             bank = "FinTech Bank" if k < 4 else BANCOS[k % len(BANCOS)]
@@ -190,12 +181,12 @@ class EventBuilder:
                           rng.uniform(4000, 9500), "pago", score=74)
         self.alert("RULE-04", "cuenta", "ACC-00002", w["accounts"][1]["customer_id"], mx(6, 18, 0), 79,
                    "8 transferencias recibidas de orígenes distintos en 4 días", account_id="ACC-00002")
-        # ACC-00002 también envía dinero en octubre (Cassandra Req. 3)
+        # y tambien envia dinero (req 3)
         for k in range(5):
             self.transfer("ACC-00002", "FinTech Bank", f"EXT-{800000 + k}", BANCOS[(k + 2) % len(BANCOS)],
                           mx(7 + k, 12, 30), rng.uniform(5000, 9000), "varios", score=71)
 
-        # E3. Retiros en ciudades distintas en los últimos 7 días (Cassandra Req. 5).
+        # ACC-00003: retiros en 4 ciudades en los ultimos 7 dias (req 5)
         acc3 = w["accounts"][2]
         card3 = self.cards_by_account[acc3["account_id"]][0]
         for k, city in enumerate(["Guadalajara", "Ciudad de México", "Monterrey", "Tijuana"]):
@@ -204,8 +195,7 @@ class EventBuilder:
                    "Retiros en 4 ciudades distintas en 4 días", account_id=acc3["account_id"],
                    card_id=card3["card_id"])
 
-        # E4. Acceso sospechoso: CUS-00004 tiene 3 intentos fallidos y luego entra
-        #     desde un dispositivo y una ciudad nuevos (Cassandra Req. 6).
+        # CUS-00004: 3 logins fallidos y luego entra desde otro dispositivo (req 6)
         cus4 = "CUS-00004"
         for k in range(3):
             self.login(cus4, "DEV-00060", "201.141.22.9", "Monterrey", "fallido", mx(15, 2, 10 + k))
@@ -213,8 +203,7 @@ class EventBuilder:
         self.alert("RULE-06", "cliente", cus4, cus4, mx(15, 2, 20), 81,
                    "3 intentos fallidos y acceso desde un dispositivo nuevo en Monterrey")
 
-        # E5. Comercio con tarjetas reportadas: 4 tarjetas robadas o con fraude
-        #     compran en MER-00010 el 15 de octubre (Cassandra Req. 8).
+        # MER-00010: compran 4 tarjetas robadas o con fraude el 15 oct (req 8)
         merchant = next(m for m in w["merchants"] if m["merchant_id"] == "MER-00010")
         bad_cards = [c for c in w["cards"] if c["card_status"] in ("robada", "fraude")][:4]
         for k, card in enumerate(bad_cards):

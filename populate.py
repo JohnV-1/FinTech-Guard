@@ -1,9 +1,6 @@
-"""Genera los datos de prueba y los carga en las bases de datos.
-
-Uso:
-    python populate.py              genera data/*.json y carga todas las bases disponibles
-    python populate.py cassandra    genera los datos y carga solo Cassandra
-"""
+# genera los datos de prueba y los carga en las bases
+# python populate.py            -> todas
+# python populate.py cassandra  -> solo cassandra
 import sys
 
 from connect import connect_cassandra
@@ -20,12 +17,12 @@ def populate_cassandra(data):
 
 
 def populate_mongo(data):
-    # Pendiente: Mongo/loader.py (colecciones e índices)
+    # pendiente
     print("\nMongoDB: carga pendiente de implementar.")
 
 
 def populate_dgraph(data):
-    # Pendiente: Dgraph/loader.py (esquema y mutaciones)
+    # pendiente
     print("\nDgraph: carga pendiente de implementar.")
 
 

@@ -1,11 +1,9 @@
--- Esquema de Cassandra para FinTech Guard.
--- En Cassandra cada tabla se diseña para una consulta: la partition key indica
--- en qué partición vive el dato y las clustering keys el orden dentro de ella.
+-- tablas de cassandra, una por cada consulta
 
 CREATE KEYSPACE IF NOT EXISTS fintech_guard
   WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};
 
--- Req. 1 y 2: historial de una tarjeta (últimas 50 y ventana de tiempo)
+-- req 1 y 2
 CREATE TABLE IF NOT EXISTS fintech_guard.transactions_by_card (
   card_id text,
   transaction_timestamp timestamp,
@@ -20,7 +18,7 @@ CREATE TABLE IF NOT EXISTS fintech_guard.transactions_by_card (
   PRIMARY KEY ((card_id), transaction_timestamp, transaction_id)
 ) WITH CLUSTERING ORDER BY (transaction_timestamp DESC, transaction_id ASC);
 
--- Req. 3: SPEI enviadas por una cuenta en un mes
+-- req 3
 CREATE TABLE IF NOT EXISTS fintech_guard.spei_sent_by_account_month (
   account_id text,
   transfer_month text,
@@ -34,7 +32,7 @@ CREATE TABLE IF NOT EXISTS fintech_guard.spei_sent_by_account_month (
   PRIMARY KEY ((account_id, transfer_month), transfer_timestamp, transfer_id)
 ) WITH CLUSTERING ORDER BY (transfer_timestamp DESC, transfer_id ASC);
 
--- Req. 4: SPEI recibidas por una cuenta (partición por mes, como la de enviadas)
+-- req 4
 CREATE TABLE IF NOT EXISTS fintech_guard.spei_received_by_account_month (
   account_id text,
   received_month text,
@@ -47,7 +45,7 @@ CREATE TABLE IF NOT EXISTS fintech_guard.spei_received_by_account_month (
   PRIMARY KEY ((account_id, received_month), received_timestamp, transfer_id)
 ) WITH CLUSTERING ORDER BY (received_timestamp DESC, transfer_id ASC);
 
--- Req. 5: retiros en cajero de una cuenta
+-- req 5
 CREATE TABLE IF NOT EXISTS fintech_guard.atm_withdrawals_by_account (
   account_id text,
   withdrawal_timestamp timestamp,
@@ -59,7 +57,7 @@ CREATE TABLE IF NOT EXISTS fintech_guard.atm_withdrawals_by_account (
   PRIMARY KEY ((account_id), withdrawal_timestamp, withdrawal_id)
 ) WITH CLUSTERING ORDER BY (withdrawal_timestamp DESC, withdrawal_id ASC);
 
--- Req. 6: inicios de sesión de un cliente
+-- req 6
 CREATE TABLE IF NOT EXISTS fintech_guard.logins_by_customer (
   customer_id text,
   login_timestamp timestamp,
@@ -71,7 +69,7 @@ CREATE TABLE IF NOT EXISTS fintech_guard.logins_by_customer (
   PRIMARY KEY ((customer_id), login_timestamp, login_id)
 ) WITH CLUSTERING ORDER BY (login_timestamp DESC, login_id ASC);
 
--- Req. 7: alertas de fraude de un día y una severidad
+-- req 7
 CREATE TABLE IF NOT EXISTS fintech_guard.fraud_alerts_by_day_severity (
   alert_date date,
   severity text,
@@ -85,7 +83,7 @@ CREATE TABLE IF NOT EXISTS fintech_guard.fraud_alerts_by_day_severity (
   PRIMARY KEY ((alert_date, severity), alert_timestamp, alert_id)
 ) WITH CLUSTERING ORDER BY (alert_timestamp DESC, alert_id ASC);
 
--- Req. 8: transacciones en un comercio durante un día
+-- req 8
 CREATE TABLE IF NOT EXISTS fintech_guard.transactions_by_merchant_day (
   merchant_id text,
   transaction_date date,
