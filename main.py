@@ -1,5 +1,6 @@
 from Cassandra import queries as cq
-from connect import connect_cassandra
+from Dgraph import queries as dq
+from connect import connect_cassandra, connect_dgraph
 from generator.events import SCENARIOS
 
 _sessions = {}
@@ -10,6 +11,12 @@ def cassandra():
     if "cassandra" not in _sessions:
         _sessions["cassandra"] = connect_cassandra(retries=3, wait_seconds=2)
     return _sessions["cassandra"]
+
+
+def dgraph():
+    if "dgraph" not in _sessions:
+        _sessions["dgraph"] = connect_dgraph()
+    return _sessions["dgraph"]
 
 
 # si das Enter usa el valor de ejemplo
@@ -56,13 +63,13 @@ def mostrar_menu():
 
     print("\n=== Consultas Dgraph (Redes y Patrones de Relación) ===")
     print("17. Identificar clientes y cuentas asociados a un mismo dispositivo")
-    print("18. Buscar rutas de transferencias en cadena (Mulas financieras)")
-    print("19. Encontrar clientes conectados por información de contacto compartida")
+    print("18. Buscar rutas de transferencias en cadena entre dos cuentas (mulas financieras)")
+    print("19. Ver qué cuentas le transfieren dinero a una cuenta (cuenta concentradora)")
     print("20. Identificar comercios que concentran tarjetas reportadas fraudulentas")
-    print("21. Explorar red de beneficiarios frecuentes de cuenta sospechosa")
-    print("22. Identificar clientes operando desde la misma IP en ciudades incongruentes")
-    print("23. Recomendar cuentas de alto riesgo por cercanía en la red")
-    print("24. Ver conglomerado de cuentas asociadas a un mismo RFC/Identificación")
+    print("21. Ver los beneficiarios directos de una cuenta sospechosa")
+    print("22. Ver la red completa de un cliente (cuentas, tarjetas y dispositivos)")
+    print("23. Ver otras tarjetas reportadas que compraron en los mismos comercios que una tarjeta")
+    print("24. Encontrar el camino más corto de transferencias entre dos cuentas")
     print("\n0. Salir")
 
 
@@ -105,6 +112,39 @@ def opcion_cassandra(choice):
         print_table(cq.transacciones_comercio_dia(s, mer, dia))
 
 
+# opciones 17 a 24
+def opcion_dgraph(choice):
+    c = dgraph()
+    if c is None:
+        print("Dgraph no está disponible. ¿Ya corriste docker compose up -d y populate.py?")
+        return
+    if choice == "17":
+        dev = ask("device_id", SCENARIOS["dispositivo_compartido"])
+        print_table(dq.clientes_por_dispositivo(c, dev))
+    elif choice == "18":
+        origen = ask("Cuenta origen", SCENARIOS["cadena_origen"])
+        destino = ask("Cuenta destino", SCENARIOS["cadena_destino"])
+        print_table(dq.rutas_transferencias(c, origen, destino))
+    elif choice == "19":
+        acc = ask("account_id", SCENARIOS["cuenta_concentradora"])
+        print_table(dq.origenes_de_cuenta(c, acc))
+    elif choice == "20":
+        print_table(dq.comercios_tarjetas_reportadas(c))
+    elif choice == "21":
+        acc = ask("account_id", SCENARIOS["cadena_origen"])
+        print_table(dq.beneficiarios_de_cuenta(c, acc))
+    elif choice == "22":
+        cus = ask("customer_id", SCENARIOS["cliente_dispositivo_compartido"])
+        print_table(dq.red_de_cliente(c, cus))
+    elif choice == "23":
+        card = ask("card_id", SCENARIOS["tarjeta_robada"])
+        print_table(dq.tarjetas_mismos_comercios(c, card))
+    elif choice == "24":
+        origen = ask("Cuenta origen", SCENARIOS["cadena_origen"])
+        destino = ask("Cuenta destino", SCENARIOS["cadena_destino"])
+        print_table(dq.camino_mas_corto(c, origen, destino))
+
+
 def main():
     while True:
         mostrar_menu()
@@ -118,7 +158,7 @@ def main():
             elif choice in [str(n) for n in range(1, 9)]:
                 print("Consulta de MongoDB pendiente de implementar.")
             elif choice in [str(n) for n in range(17, 25)]:
-                print("Consulta de Dgraph pendiente de implementar.")
+                opcion_dgraph(choice)
             else:
                 print("Opción inválida")
         except ValueError as e:
