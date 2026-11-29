@@ -17,8 +17,15 @@ def populate_cassandra(data):
 
 
 def populate_mongo(data):
-    # pendiente
-    print("\nMongoDB: carga pendiente de implementar.")
+    from connect import connect_mongo
+    from Mongo.loader import load
+
+    db = connect_mongo()
+    if db is None:
+        return
+
+    print("\nCargando MongoDB...")
+    load(db, data)
 
 
 def populate_dgraph(data):

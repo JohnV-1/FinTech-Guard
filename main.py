@@ -1,6 +1,9 @@
+from pprint import pprint
+
 from Cassandra import queries as cq
 from Dgraph import queries as dq
-from connect import connect_cassandra, connect_dgraph
+from Mongo import queries as mq
+from connect import connect_cassandra, connect_dgraph, connect_mongo
 from generator.events import SCENARIOS
 
 _sessions = {}
@@ -145,6 +148,67 @@ def opcion_dgraph(choice):
         print_table(dq.camino_mas_corto(c, origen, destino))
 
 
+def mongodb():
+    if _sessions.get("mongo") is None:
+        _sessions["mongo"] = connect_mongo()
+    return _sessions["mongo"]
+
+
+def opcion_mongo(choice):
+    db = mongodb()
+
+    if db is None:
+        print("MongoDB no está disponible.")
+        return
+
+    if choice == "1":
+        cid = ask("customer_id", "CUS-00001")
+        rows = mq.expediente_cliente(db, cid)
+
+    elif choice == "2":
+        rows = mq.clientes_riesgo_alto(db)
+
+    elif choice == "3":
+        cid = ask("customer_id", "CUS-00001")
+        rows = mq.tarjetas_cliente(db, cid)
+
+    elif choice == "4":
+        city = ask("Ciudad", "Mérida")
+        rows = mq.comercios_sospechosos(db, city)
+
+    elif choice == "5":
+        restriction = ask(
+            "Tipo de restricción",
+            "limite_transferencias"
+        )
+        rows = mq.cuentas_restringidas(db, restriction)
+
+    elif choice == "6":
+        month = ask("Mes (AAAA-MM)", "2026-10")
+        rows = mq.transacciones_sospechosas(db, month)
+
+    elif choice == "7":
+        start = ask("Desde (AAAA-MM-DD)", "2026-10-01")
+        end = ask("Hasta (fecha exclusiva)", "2026-11-01")
+        rows = mq.monto_promedio_riesgo(db, start, end)
+
+    elif choice == "8":
+        aid = ask("alert_id", "ALR-000001")
+        rows = mq.detalle_alerta(db, aid)
+
+    else:
+        return
+
+    if choice in ("1", "3", "8"):
+        if rows:
+            pprint(rows, sort_dicts=False, width=100)
+            print(f"Resultados: {len(rows)}")
+        else:
+            print("Sin resultados.")
+    else:
+        print_table(rows)
+
+
 def main():
     while True:
         mostrar_menu()
@@ -156,7 +220,7 @@ def main():
             if choice in [str(n) for n in range(9, 17)]:
                 opcion_cassandra(choice)
             elif choice in [str(n) for n in range(1, 9)]:
-                print("Consulta de MongoDB pendiente de implementar.")
+                opcion_mongo(choice)
             elif choice in [str(n) for n in range(17, 25)]:
                 opcion_dgraph(choice)
             else:
