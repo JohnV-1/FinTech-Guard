@@ -1,3 +1,37 @@
+from Cassandra import queries as cq
+from connect import connect_cassandra
+from generator.events import SCENARIOS
+
+_sessions = {}
+
+
+# se conecta solo la primera vez
+def cassandra():
+    if "cassandra" not in _sessions:
+        _sessions["cassandra"] = connect_cassandra(retries=3, wait_seconds=2)
+    return _sessions["cassandra"]
+
+
+# si das Enter usa el valor de ejemplo
+def ask(label, default):
+    value = input(f"{label} [{default}]: ").strip()
+    return value or default
+
+
+def print_table(rows):
+    if not rows:
+        print("\nSin resultados.")
+        return
+    cols = list(rows[0].keys())
+    widths = {c: max(len(c), *(len(str(r[c])) for r in rows)) for c in cols}
+    line = " | ".join(c.ljust(widths[c]) for c in cols)
+    print("\n" + line)
+    print("-" * len(line))
+    for r in rows:
+        print(" | ".join(str(r[c]).ljust(widths[c]) for c in cols))
+    print(f"\n{len(rows)} fila(s)")
+
+
 def mostrar_menu():
     print("\n--- FinTech Guard: Sistema de Detección de Fraudes ---")
     print("\n=== Consultas MongoDB (Expedientes y Riesgo) ===")
@@ -32,27 +66,65 @@ def mostrar_menu():
     print("\n0. Salir")
 
 
-def main():
+# opciones 9 a 16
+def opcion_cassandra(choice):
+    s = cassandra()
+    if s is None:
+        print("Cassandra no está disponible. ¿Ya corriste docker compose up -d y populate.py?")
+        return
+    if choice == "9":
+        card = ask("card_id", SCENARIOS["tarjeta_compras_rapidas"])
+        print_table(cq.ultimas_transacciones_tarjeta(s, card))
+    elif choice == "10":
+        card = ask("card_id", SCENARIOS["tarjeta_compras_rapidas"])
+        inicio = ask("Inicio (AAAA-MM-DD HH:MM, hora de México)", SCENARIOS["ventana_inicio"])
+        fin = ask("Fin (AAAA-MM-DD HH:MM, hora de México)", SCENARIOS["ventana_fin"])
+        print_table(cq.transacciones_tarjeta_ventana(s, card, inicio, fin))
+    elif choice == "11":
+        acc = ask("account_id", SCENARIOS["cuenta_concentradora"])
+        mes = ask("Mes (AAAA-MM)", "2026-10")
+        print_table(cq.spei_enviadas_mes(s, acc, mes))
+    elif choice == "12":
+        acc = ask("account_id", SCENARIOS["cuenta_concentradora"])
+        desde = ask("Desde (AAAA-MM-DD)", "2026-10-01")
+        hasta = ask("Hasta (AAAA-MM-DD)", "2026-10-08")
+        print_table(cq.spei_recibidas_rango(s, acc, desde, hasta))
+    elif choice == "13":
+        acc = ask("account_id", SCENARIOS["cuenta_retiros"])
+        print_table(cq.retiros_ultimos_7_dias(s, acc))
+    elif choice == "14":
+        cus = ask("customer_id", SCENARIOS["cliente_acceso_sospechoso"])
+        print_table(cq.ultimos_logins(s, cus))
+    elif choice == "15":
+        dia = ask("Día (AAAA-MM-DD)", SCENARIOS["dia_alertas"])
+        sev = ask("Severidad (bajo/medio/alto)", "alto")
+        print_table(cq.alertas_dia_severidad(s, dia, sev))
+    elif choice == "16":
+        mer = ask("merchant_id", SCENARIOS["comercio_tarjetas_reportadas"])
+        dia = ask("Día (AAAA-MM-DD)", SCENARIOS["dia_alertas"])
+        print_table(cq.transacciones_comercio_dia(s, mer, dia))
 
+
+def main():
     while True:
         mostrar_menu()
-        choice = input("Seleccione opción: ")
-        if choice == "1":
-            print("Hola")
-        elif choice == "2":
-            print("Hola")
-        elif choice == "3":
-            print("Hola")
-        elif choice == "4":
-            print("Hola")
-        elif choice == "5":
-            print("Hola")
-        elif choice == '0':
+        choice = input("\nSeleccione opción: ").strip()
+        if choice == "0":
             print("Saliendo del sistema...")
             break
-        else:
-            print("Opción inválida")
-            break
+        try:
+            if choice in [str(n) for n in range(9, 17)]:
+                opcion_cassandra(choice)
+            elif choice in [str(n) for n in range(1, 9)]:
+                print("Consulta de MongoDB pendiente de implementar.")
+            elif choice in [str(n) for n in range(17, 25)]:
+                print("Consulta de Dgraph pendiente de implementar.")
+            else:
+                print("Opción inválida")
+        except ValueError as e:
+            print(f"Dato inválido: {e}")
+        input("\nPresiona Enter para volver al menú...")
+
 
 if __name__ == "__main__":
     main()
