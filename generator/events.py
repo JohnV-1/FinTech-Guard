@@ -214,6 +214,21 @@ class EventBuilder:
                        card["account_id"], card["card_id"], ev["transaction_id"])
 
 
+    # casos fijos para probar las consultas de dgraph
+    # se generan al final y sin usar rng, para no cambiar los datos que ya prueban cassandra
+    def seeded_graph_scenarios(self):
+        # DEV-00055: 4 clientes distintos entran desde el mismo dispositivo (consulta 17)
+        for k, cus in enumerate(["CUS-00020", "CUS-00021", "CUS-00022", "CUS-00023"]):
+            self.login(cus, "DEV-00055", f"189.203.40.{10 + k}", "Guadalajara", "exitoso", mx(20, 10 + k, 0))
+
+        # cadena de mulas ACC-00030 -> ACC-00031 -> ACC-00032 -> ACC-00033 en 30 h (consultas 18 y 24)
+        chain = ["ACC-00030", "ACC-00031", "ACC-00032", "ACC-00033"]
+        for k in range(3):
+            # una transferencia cada 10 horas a partir del 22 oct 08:00
+            self.transfer(chain[k], "FinTech Bank", chain[k + 1], "FinTech Bank",
+                          mx(22, 8) + timedelta(hours=10 * k), 9500 - 200 * k, "varios", score=77)
+
+
 SCENARIOS = {
     "tarjeta_compras_rapidas": "CARD-00001",
     "ventana_inicio": "2026-10-15 14:00",
@@ -223,6 +238,12 @@ SCENARIOS = {
     "cliente_acceso_sospechoso": "CUS-00004",
     "dia_alertas": "2026-10-15",
     "comercio_tarjetas_reportadas": "MER-00010",
+    # dgraph
+    "dispositivo_compartido": "DEV-00055",
+    "cliente_dispositivo_compartido": "CUS-00020",
+    "cadena_origen": "ACC-00030",
+    "cadena_destino": "ACC-00033",
+    "tarjeta_robada": "CARD-00006",
 }
 
 
@@ -230,5 +251,6 @@ def build_events(world, rng):
     b = EventBuilder(world, rng)
     b.seeded_scenarios()
     b.random_events()
+    b.seeded_graph_scenarios()
     return {"purchases": b.purchases, "spei": b.spei, "atm_withdrawals": b.atm,
             "logins": b.logins, "alerts": b.alerts}
