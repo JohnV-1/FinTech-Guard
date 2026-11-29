@@ -3,7 +3,7 @@
 # python populate.py cassandra  -> solo cassandra
 import sys
 
-from connect import connect_cassandra
+from connect import connect_cassandra, connect_dgraph
 from generator import generate_all
 
 
@@ -22,8 +22,12 @@ def populate_mongo(data):
 
 
 def populate_dgraph(data):
-    # pendiente
-    print("\nDgraph: carga pendiente de implementar.")
+    from Dgraph.loader import load
+    client = connect_dgraph()
+    if client is None:
+        return
+    print("\nCargando Dgraph...")
+    load(client, data)
 
 
 if __name__ == "__main__":
