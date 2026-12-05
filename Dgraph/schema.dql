@@ -1,0 +1,48 @@
+# esquema de dgraph: 5 tipos de nodo y 5 aristas
+
+# los ids llevan indice exact porque son el punto de entrada de las consultas (eq)
+customer_id: string @index(exact) .
+account_id: string @index(exact) .
+card_id: string @index(exact) .
+merchant_id: string @index(exact) .
+device_id: string @index(exact) .
+
+full_name: string .
+merchant_name: string .
+# indice en status para filtrar tarjetas robada/fraude (consulta 20)
+status: string @index(exact) .
+
+# @reverse permite caminar la arista al reves con ~ (ej. de un dispositivo a sus clientes)
+owns_account: [uid] @reverse .
+owns_card: [uid] @reverse .
+used_device: [uid] @reverse .
+transferred_to: [uid] @reverse .
+used_at: [uid] @reverse .
+
+type Customer {
+  customer_id
+  full_name
+  owns_account
+  owns_card
+  used_device
+}
+
+type Account {
+  account_id
+  transferred_to
+}
+
+type Card {
+  card_id
+  status
+  used_at
+}
+
+type Merchant {
+  merchant_id
+  merchant_name
+}
+
+type Device {
+  device_id
+}

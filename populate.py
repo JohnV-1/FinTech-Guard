@@ -1,27 +1,50 @@
-# ==========================================
-# ESTRATEGIA DE POBLACIÓN DE BASES DE DATOS
-# ==========================================
-#LA CANTIDAD DE PERFILES Y TRANSACCIONES NO REPRESENTA EL NUMERO FINAL A CREAR PROBLABLEMENTE 
-#SE CREEN MENOS DATOS 
+# genera los datos de prueba y los carga en las bases
+# python populate.py            -> todas
+# python populate.py cassandra  -> solo cassandra
+import sys
 
-# PASO 1: Generación de Datos
-# - Utilizar la librería Faker de Python para generar 10,000 perfiles de clientes realistas (nombres, correos, RFC, direcciones).
-# - Generar catálogos de entidades financieras: Cuentas, Tarjetas (con status de robada/activa) y Comercios.
-# - Simular un historial de 50,000 transacciones y transferencias SPEI distribuidas en los últimos 6 meses, incluyendo casos anómalos para pruebas de fraude.
-# - Guardar temporalmente estos datos en la carpeta data/ en formato JSON para mantener consistencia entre las tres bases de datos.
+from connect import connect_cassandra, connect_dgraph
+from generator import generate_all
 
-# PASO 2: Población en MongoDB (Expedientes y Entidades)
-# - Leer el archivo JSON de clientes y cuentas.
-# - Insertar en la colección 'customers' los documentos anidados que contengan los datos personales, listas de cuentas, tarjetas asociadas y niveles de riesgo.
-# - Insertar en la colección 'merchants' los comercios y sus reportes de riesgo.
 
-# PASO 3: Población en Cassandra (Historiales y Series de Tiempo)
-# - Leer el archivo JSON de transacciones, transferencias y accesos (logins).
-# - Insertar en la tabla 'transactions_by_card' para optimizar la búsqueda por card_id ordenado por fecha descendente.
-# - Insertar en las tablas 'spei_sent_by_account' y 'spei_received_by_account'.
-# - Insertar en la tabla 'fraud_alerts_by_date' utilizando la fecha como partition key y la hora como clustering key.
+def populate_cassandra(data):
+    from Cassandra.loader import load
+    session = connect_cassandra()
+    if session is None:
+        return
+    print("\nCargando Cassandra...")
+    load(session, data)
 
-# PASO 4: Población en Dgraph (Grafo de Relaciones)
-# - Definir el esquema (Schema) en Dgraph estableciendo los tipos de nodos: Customer, Account, Device, Merchant, IP.
-# - Crear las relaciones bidireccionales y dirigidas (ej. <TRANSFERRED_TO>, <LOGGED_IN_FROM>, <USED_AT>).
-# - Leer el JSON de relaciones e insertar los RDF triples iterando sobre las transacciones y accesos, conectando cuentas mediante transferencias y clientes mediante IPs/Dispositivos.
+
+def populate_mongo(data):
+    from connect import connect_mongo
+    from Mongo.loader import load
+
+    db = connect_mongo()
+    if db is None:
+        return
+
+    print("\nCargando MongoDB...")
+    load(db, data)
+
+
+def populate_dgraph(data):
+    from Dgraph.loader import load
+    client = connect_dgraph()
+    if client is None:
+        return
+    print("\nCargando Dgraph...")
+    load(client, data)
+
+
+if __name__ == "__main__":
+    target = sys.argv[1] if len(sys.argv) > 1 else "todas"
+    print("Generando datos de prueba en data/ ...")
+    data = generate_all()
+    if target in ("todas", "cassandra"):
+        populate_cassandra(data)
+    if target in ("todas", "mongo"):
+        populate_mongo(data)
+    if target in ("todas", "dgraph"):
+        populate_dgraph(data)
+    print("\nListo.")
